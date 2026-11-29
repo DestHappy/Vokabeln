@@ -121,9 +121,11 @@
     custom: store.get('custom', []),
     hidden: store.get('hidden', {}),
     log: store.get('log', []),                    // Übungsrunden für die Elternübersicht
-    par: Object.assign({ pin: '', name: '' }, store.get('par', {}))
+    par: Object.assign({ name: '' }, store.get('par', {})),
+    pinFail: Object.assign({ n: 0, until: 0 }, store.get('pinfail', {}))
   };
   if (!Array.isArray(S.log)) S.log = [];
+  if ('pin' in S.par) { delete S.par.pin; save('par'); }        // alte PIN pro Gerät, jetzt gilt die Eltern-PIN
   if (!Array.isArray(S.set.sel)) S.set.sel = THEMES[0] ? THEMES[0].parts.map(function (p) { return p.id; }) : [];
   S.set.sel = S.set.sel.filter(function (id) { return PART[id]; });
   function save(k) { store.set(k === 'set' ? 'settings' : k, S[k]); }
@@ -180,7 +182,7 @@
   /* ---------- Ansichten ---------- */
   var view = 'home';
   function show(v) {
-    if (v !== 'parent') { P.unlocked = false; P.pinForm = false; }
+    if (v !== 'parent') P.unlocked = false;
     view = v;
     var id = v === 'report' ? 'parent' : v;
     $$('.view').forEach(function (el) { el.hidden = el.id !== 'v-' + id; });
@@ -551,7 +553,18 @@
   }
 
   /* ---------- Elternübersicht ---------- */
-  var P = { unlocked: false, pinForm: false, report: null, reportErr: false, model: null, days: [], day: null, more: 15 };
+  /* Eltern-PIN für alle Geräte. Im Code steht nur der Prüfwert: SHA-256 von 'ct6-eltern|' + PIN (Ändern: siehe README). */
+  var PARENT_PIN_HASH = '844ec6a6a71fad68228567988aaa1e520b91d6e43a6bb80fa00842673f44f5c7';
+  var PARENT_PIN_LEN = 6;
+  var PIN_TRIES = 5, PIN_WAIT = 60000;
+  function pinHash(pin) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode('ct6-eltern|' + pin)).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    });
+  }
+  function pinWait() { return Math.max(0, Math.ceil((S.pinFail.until - Date.now()) / 1000)); }
+
+  var P = { unlocked: false, report: null, reportErr: false, model: null, days: [], day: null, more: 15 };
   var DAY = 86400000;
   var MODE_L = { type: 'Schreiben', choice: 'Auswählen', cards: 'Karteikarten (selbst bewertet)' };
   var DIR_L = { 'de-en': 'DE → EN', 'en-de': 'EN → DE', mix: 'gemischt' };
@@ -687,13 +700,15 @@
   }
 
   function renderParent() {
-    var rep = view === 'report', locked = !rep && !!S.par.pin && !P.unlocked;
+    var rep = view === 'report', locked = !rep && !P.unlocked;
     $('#p-lock').hidden = !locked;
     $('#p-body').hidden = locked;
     if (locked) {
       $('#p-title').textContent = 'Elternbereich';
       $('#p-sub').textContent = 'Mit PIN geschützt';
       $('#pin-in').value = ''; $('#pin-in-msg').hidden = true;
+      if (pinWait()) flash('#pin-in-msg', 'Zu viele falsche Versuche. Bitte ' + pinWait() + ' Sekunden warten.', true);
+      setTimeout(function () { if (view === 'parent' && !P.unlocked) try { $('#pin-in').focus({ preventScroll: true }); } catch (e) { /* egal */ } }, 50);
       return;
     }
     $('#p-rbar').hidden = !rep;
@@ -814,13 +829,7 @@
   }
 
   function renderAdmin() {
-    var has = !!S.par.pin;
     if (document.activeElement !== $('#par-name')) $('#par-name').value = S.par.name || '';
-    $('#pin-state').textContent = has ? 'Der Elternbereich ist mit einer PIN geschützt.' : 'Ohne PIN kann jeder den Elternbereich öffnen und den Lernstand löschen.';
-    $('#pin-set').textContent = has ? 'PIN ändern' : 'PIN festlegen';
-    $('#f-pin').hidden = !P.pinForm;
-    $('#pin-set').hidden = P.pinForm;
-    $('#pin-del').hidden = !has || P.pinForm;
     $('#reset-confirm').hidden = true; $('#reset').hidden = false;
   }
 
@@ -971,21 +980,35 @@
   $('#unhide').addEventListener('click', function () { S.hidden = {}; save('hidden'); renderMore(); flash('#m-msg', 'Alle Wörter sind wieder eingeblendet.'); });
 
   // Elternbereich
+  var pinBusy = false;
   $('#f-unlock').addEventListener('submit', function (e) {
     e.preventDefault();
-    if ($('#pin-in').value === S.par.pin) { P.unlocked = true; renderParent(); window.scrollTo(0, 0); }
-    else { $('#pin-in').value = ''; flash('#pin-in-msg', 'Falsche PIN.', true); }
+    var inp = $('#pin-in'), v = inp.value.trim();
+    if (!v || pinBusy) return;
+    if (pinWait()) { inp.value = ''; flash('#pin-in-msg', 'Zu viele falsche Versuche. Bitte ' + pinWait() + ' Sekunden warten.', true); return; }
+    if (!window.crypto || !crypto.subtle) { flash('#pin-in-msg', 'Die PIN lässt sich nur über https prüfen.', true); return; }
+    pinBusy = true;
+    pinHash(v).then(function (h) {
+      pinBusy = false;
+      if (h === PARENT_PIN_HASH) {
+        S.pinFail = { n: 0, until: 0 }; store.set('pinfail', S.pinFail);
+        P.unlocked = true; renderParent(); window.scrollTo(0, 0);
+        return;
+      }
+      S.pinFail.n++;
+      if (S.pinFail.n >= PIN_TRIES) { S.pinFail = { n: 0, until: Date.now() + PIN_WAIT }; }
+      store.set('pinfail', S.pinFail);
+      inp.value = '';
+      flash('#pin-in-msg', pinWait() ? 'Zu viele falsche Versuche. Bitte ' + pinWait() + ' Sekunden warten.' : 'Falsche PIN.', true);
+    }, function () { pinBusy = false; flash('#pin-in-msg', 'Die PIN konnte nicht geprüft werden.', true); });
   });
-  $('#pin-set').addEventListener('click', function () { P.pinForm = true; renderAdmin(); $('#pin-new').value = ''; $('#pin-new').focus(); });
-  $('#pin-cancel').addEventListener('click', function () { P.pinForm = false; renderAdmin(); });
-  $('#f-pin').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var v = $('#pin-new').value.trim();
-    if (!/^\d{4,8}$/.test(v)) { flash('#pin-msg', 'Bitte 4 bis 8 Ziffern eingeben.', true); return; }
-    S.par.pin = v; save('par'); P.pinForm = false; P.unlocked = true; renderAdmin();
-    flash('#pin-msg', 'PIN gespeichert. Beim nächsten Öffnen wird sie abgefragt.');
+  // Sobald die PIN vollständig ist, gleich prüfen.
+  $('#pin-in').addEventListener('input', function (e) {
+    if (e.target.value.trim().length === PARENT_PIN_LEN) {
+      var f = $('#f-unlock');
+      if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
   });
-  $('#pin-del').addEventListener('click', function () { S.par.pin = ''; save('par'); renderAdmin(); flash('#pin-msg', 'PIN entfernt.'); });
   $('#par-name').addEventListener('change', function (e) {
     S.par.name = e.target.value.trim().slice(0, 30); save('par');
     $('#p-sub').textContent = (S.par.name ? S.par.name + ' · ' : '') + 'Lernstand auf diesem Gerät';
@@ -1000,7 +1023,7 @@
   });
   // Beim Wechsel in eine andere App wieder sperren.
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden && S.par.pin && P.unlocked) { P.unlocked = false; if (view === 'parent') renderParent(); }
+    if (document.hidden && P.unlocked) { P.unlocked = false; if (view === 'parent') renderParent(); }
   });
   window.addEventListener('hashchange', openReport);
 

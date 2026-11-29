@@ -226,13 +226,13 @@
   <main class="in page">
     <section class="panel" id="p-lock" hidden>
       <h2>PIN eingeben</h2>
-      <p class="muted">Der Elternbereich ist mit einer PIN geschützt.</p>
+      <p class="muted">Bitte die Eltern-PIN eingeben.</p>
       <form class="pinrow" id="f-unlock" autocomplete="off">
-        <input id="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="PIN">
+        <input id="pin-in" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" aria-label="Eltern-PIN">
         <button class="btn-primary" type="submit">Öffnen</button>
       </form>
       <p class="msg warn" id="pin-in-msg" hidden></p>
-      <p class="fine">PIN vergessen? Dann lässt sich der Elternbereich nur wieder öffnen, wenn man die App vom Home-Bildschirm löscht und neu hinzufügt. Dabei geht auch der Lernstand verloren.</p>
+      <p class="fine">Die Eltern-PIN gilt auf allen Geräten der Familie. Nach fünf falschen Versuchen ist die Eingabe eine Minute gesperrt.</p>
     </section>
 
     <div id="p-body">
@@ -280,14 +280,7 @@
         <section class="panel">
           <h2>Einstellungen</h2>
           <label class="field"><span>Name des Kindes (erscheint im Bericht)</span><input id="par-name" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false"></label>
-          <p class="muted" id="pin-state"></p>
-          <form id="f-pin" autocomplete="off" hidden>
-            <label class="field"><span>Neue PIN (4 bis 8 Ziffern)</span><input id="pin-new" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off"></label>
-            <div class="row2"><button class="btn" type="button" id="pin-cancel">Abbrechen</button><button class="btn-primary" type="submit">Speichern</button></div>
-          </form>
-          <button class="btn" id="pin-set">PIN festlegen</button>
-          <button class="btn danger" id="pin-del" hidden>PIN entfernen</button>
-          <p class="msg" id="pin-msg" hidden></p>
+          <p class="muted">Der Elternbereich ist mit der Eltern-PIN geschützt. Sie gilt auf allen Geräten und wird bei jedem Öffnen abgefragt.</p>
         </section>
 
         <section class="panel">

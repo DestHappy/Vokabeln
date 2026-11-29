@@ -1,5 +1,5 @@
 /* Offline-Cache. Nach Änderungen an der App die Versionsnummer erhöhen, damit iPhones die neuen Dateien laden. */
-const CACHE = 'ct6-007fe325e9';
+const CACHE = 'ct6-3221223258';
 const ASSETS = [
   './',
   'app.enc',

@@ -35,8 +35,18 @@ Der Verlauf wird ab dieser Version aufgezeichnet. Ältere Runden erscheinen nich
 **Bericht aufs eigene Handy:** „Bericht senden“ öffnet das Teilen-Menü (z. B. WhatsApp, iMessage, Mail). Der Link öffnet die gleiche Übersicht auf dem Eltern-Handy, nur zum Ansehen.
 Die Daten stecken im Teil hinter `#` der Adresse. Dieser Teil wird nicht an den Server geschickt, auch nicht an Netlify. Wer den Link öffnet, braucht zusätzlich das Familien-Passwort. Der Bericht zeigt den Stand beim Senden, für einen neuen Stand einfach erneut senden.
 
-**PIN:** Unter *Einstellungen* lässt sich eine PIN (4 bis 8 Ziffern) festlegen. Dann fragt der Elternbereich sie ab, sobald man ihn öffnet. Ohne PIN kommt man nicht an „Lernstand löschen“.
-Die PIN ist eine Kindersicherung und kein echter Schutz. Wer sie vergisst, muss die App vom Home-Bildschirm löschen und neu hinzufügen, dabei geht auch der Lernstand verloren.
+**Eltern-PIN:** Der Eltern-Tab fragt jedes Mal die Eltern-PIN ab. Sie gilt auf allen Geräten und lässt sich in der App nicht ändern oder abschalten.
+Nach dem Verlassen des Tabs oder dem Wechsel in eine andere App ist er wieder gesperrt. Nach fünf falschen Versuchen ist die Eingabe eine Minute gesperrt.
+Ohne PIN kommt man nicht an „Lernstand löschen“ und „Bericht senden“. Ein empfangener Bericht-Link braucht keine PIN, nur das Familien-Passwort.
+Die PIN ist eine Kindersicherung und kein echter Schutz.
+
+*Eltern-PIN ändern:* Im Code steht nur ihr Prüfwert, nicht die PIN selbst. Den neuen Prüfwert erzeugen (NEUEPIN ersetzen):
+
+```bash
+node -e "crypto.subtle.digest('SHA-256', new TextEncoder().encode('ct6-eltern|NEUEPIN')).then(b => console.log(Buffer.from(b).toString('hex')))"
+```
+
+Das Ergebnis in [app.js](app.js) bei `PARENT_PIN_HASH` eintragen, bei `PARENT_PIN_LEN` die Anzahl der Ziffern. Dann `node build.js`, committen und pushen.
 
 ## Nur für die Familie: Passwortschutz
 
