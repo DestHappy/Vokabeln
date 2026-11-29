@@ -1,0 +1,17 @@
+# Netlify veröffentlicht nur den Ordner dist/: die mit dem Familien-Passwort verschlüsselte Fassung.
+# dist/ wird mit "node build.js" erzeugt und mit eingecheckt. Netlify muss nichts bauen.
+[build]
+  publish = "dist"
+  command = "echo 'dist/ ist schon gebaut'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

@@ -33,33 +33,55 @@ Die Lernzeit zählt nur aktive Zeit: Pausen über 90 Sekunden zwischen zwei Antw
 Der Verlauf wird ab dieser Version aufgezeichnet. Ältere Runden erscheinen nicht im Verlauf, ihr Lernstand zählt aber in den Abschnitten mit.
 
 **Bericht aufs eigene Handy:** „Bericht senden“ öffnet das Teilen-Menü (z. B. WhatsApp, iMessage, Mail). Der Link öffnet die gleiche Übersicht auf dem Eltern-Handy, nur zum Ansehen.
-Die Daten stecken im Teil hinter `#` der Adresse. Dieser Teil wird nicht an den Server geschickt, auch nicht an GitHub Pages. Der Bericht zeigt den Stand beim Senden, für einen neuen Stand einfach erneut senden.
+Die Daten stecken im Teil hinter `#` der Adresse. Dieser Teil wird nicht an den Server geschickt, auch nicht an Netlify. Wer den Link öffnet, braucht zusätzlich das Familien-Passwort. Der Bericht zeigt den Stand beim Senden, für einen neuen Stand einfach erneut senden.
 
 **PIN:** Unter *Einstellungen* lässt sich eine PIN (4 bis 8 Ziffern) festlegen. Dann fragt der Elternbereich sie ab, sobald man ihn öffnet. Ohne PIN kommt man nicht an „Lernstand löschen“.
 Die PIN ist eine Kindersicherung und kein echter Schutz. Wer sie vergisst, muss die App vom Home-Bildschirm löschen und neu hinzufügen, dabei geht auch der Lernstand verloren.
 
-## Auf dem iPhone installieren
+## Nur für die Familie: Passwortschutz
 
-Damit Safari die Seite als App installieren und offline speichern kann, muss sie über **https** im Internet erreichbar sein.
-Am einfachsten geht das kostenlos mit GitHub Pages:
+Das Repository ist privat. Veröffentlicht wird nur der Ordner `dist/`. Dort sind Oberfläche, Logik und Vokabeln mit dem **Familien-Passwort** verschlüsselt (AES-256-GCM, Schlüssel per PBKDF2 mit 600.000 Runden).
+Wer die Adresse ohne Passwort öffnet, sieht nur die Passwort-Abfrage und kann die App weder nutzen noch ihren Inhalt lesen.
 
-1. Auf [github.com](https://github.com) ein kostenloses Konto anlegen.
-2. Neues Repository erstellen (z. B. `vokabeln`, Sichtbarkeit **Public**).
-3. **Add file → Upload files**: alle Dateien aus diesem Ordner hochladen, auch den Ordner `icons`.
-4. **Settings → Pages**: bei *Branch* `main` und `/ (root)` wählen, **Save**.
-5. Nach 1–2 Minuten ist die App unter `https://DEIN-NAME.github.io/vokabeln/` erreichbar.
-6. Auf dem iPhone diese Adresse in **Safari** öffnen → **Teilen** (Quadrat mit Pfeil) → **„Zum Home-Bildschirm“** → **Hinzufügen**.
+- Das Passwort steht in der Datei `.passwort`. Sie bleibt nur auf diesem PC und wird nicht hochgeladen (`.gitignore`).
+- Groß- und Kleinschreibung spielen bei der Eingabe keine Rolle.
+- Jedes Gerät fragt das Passwort einmal ab und merkt es sich dann. Auf dem iPhone sind Safari und die Home-Bildschirm-App getrennt, deshalb dort in der App selbst eingeben.
+- **Passwort ändern:** neues Passwort in `.passwort` schreiben, `node build.js` ausführen, committen und pushen. Danach fragen alle Geräte einmal nach dem neuen Passwort. Der Lernstand bleibt erhalten.
+- Das Passwort nur persönlich oder im Familien-Chat weitergeben.
 
-Alternative ohne Git: [Netlify Drop](https://app.netlify.com/drop). Den Ordner `EnglishApp` ins Browserfenster ziehen, mit kostenlosem Konto speichern, dann Schritt 6.
+## Veröffentlichen mit Netlify (kostenlos)
+
+GitHub Pages geht hier nicht: Mit einem kostenlosen Konto funktioniert Pages nur für öffentliche Repositories.
+Netlify veröffentlicht auch private Repositories kostenlos. Die Einstellungen stehen schon in `netlify.toml`.
+
+1. Auf [app.netlify.com](https://app.netlify.com) mit **„Sign up with GitHub“** anmelden.
+2. **Add new project → Import an existing project → GitHub** wählen. Netlify den Zugriff auf das Repository `Vokabeln` erlauben und es auswählen.
+3. Die Einstellungen übernimmt Netlify aus `netlify.toml`: Veröffentlicht wird `dist`. Auf **Deploy** tippen.
+4. Optional unter **Project configuration → Change project name** einen Namen wählen, z. B. `vokabeln-familie-xyz`. Die Adresse ist dann `https://vokabeln-familie-xyz.netlify.app`.
+5. Auf dem iPhone die Adresse in **Safari** öffnen → **Teilen** → **„Zum Home-Bildschirm“** → **Hinzufügen**.
+6. Die App vom Home-Bildschirm starten und einmal das Passwort eingeben.
+
+Jeder Push auf `main` veröffentlicht automatisch die neue Fassung. Die iPhones holen sie beim nächsten Öffnen mit Internet.
 
 ## Am PC testen
 
+Ungeschützte Fassung zum Entwickeln:
+
 ```bash
-cd EnglishApp
 python -m http.server 8000
 ```
 
-Dann im Browser `http://localhost:8000` öffnen. (Einfach `index.html` doppelklicken geht auch, dann aber ohne Offline-Modus.)
+Dann `http://localhost:8000` öffnen.
+
+Geschützte Fassung, wie sie veröffentlicht wird:
+
+```bash
+node build.js
+cd dist
+python -m http.server 8001
+```
+
+Dann `http://localhost:8001` öffnen. Die Entschlüsselung braucht https oder localhost, darum `localhost` statt der IP-Adresse verwenden.
 
 ## Vokabeln ändern
 
@@ -76,8 +98,8 @@ much = viel # nicht zählbar
 - Teile in `( )` sind beim Eintippen optional.
 - Nach ` # ` steht ein Hinweis, der beim Abfragen angezeigt wird (nur auf Deutsch, damit er die Lösung nicht verrät).
 
-**Wichtig nach jeder Änderung:** in [sw.js](sw.js) die Versionsnummer erhöhen (z. B. `ct6-v2` → `ct6-v3`) und neu hochladen.
-Sonst zeigt das iPhone weiter die alte Version aus dem Offline-Speicher.
+**Nach jeder Änderung** `node build.js` ausführen, dann committen und pushen.
+Das Skript verschlüsselt neu und vergibt automatisch eine neue Versionsnummer für den Offline-Speicher, damit die iPhones die neue Fassung laden.
 
 ## Hinweis zum Inhalt
 
@@ -95,3 +117,8 @@ Fehlende Wörter aus dem Buch lassen sich in der App unter „Eigene“ ergänze
 | `vocab.js` | Vokabeln nach Theme und Teil |
 | `sw.js` | Offline-Speicher |
 | `manifest.webmanifest`, `icons/` | App-Name und Icons für die Installation |
+| `build.js` | Baut die verschlüsselte Fassung nach `dist/` |
+| `dist/` | Veröffentlichte, verschlüsselte Fassung (nicht von Hand ändern) |
+| `netlify.toml` | Netlify-Einstellungen: veröffentlicht `dist/` |
+| `salz.txt` | Zufallswert für die Verschlüsselung (nicht geheim, bitte nicht ändern) |
+| `.passwort` | Familien-Passwort, nur lokal, wird nicht hochgeladen |

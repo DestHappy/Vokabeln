@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camden Town 6 Vokabeln</title>
+<meta name="description" content="Vokabeltrainer zu den Themen von Camden Town 6 (Gymnasium, Klasse 6): Deutsch–Englisch und Englisch–Deutsch.">
+<meta name="theme-color" content="#0019A8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vokabeln">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<style>
+.gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--brand); color: #fff;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) max(20px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 24px) max(20px, env(safe-area-inset-left, 0px)); }
+.gate-in { width: 100%; max-width: 360px; text-align: center; }
+.checking .gate-in { visibility: hidden; }
+.gate img { width: 88px; height: 88px; border-radius: 20px; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); }
+.gate h1 { margin: 18px 0 8px; }
+.gate p { margin: 0 0 22px; font-size: 16px; color: rgba(255, 255, 255, .9); }
+.gate form { display: grid; gap: 10px; }
+.gate input { min-height: 54px; border-radius: 14px; border: 0; padding: 0 16px; font-size: 18px; background: #fff; color: #12141a; text-align: center; }
+.gate input:focus { outline: 3px solid var(--gold); outline-offset: 2px; }
+.gate .gate-msg { margin: 14px 0 0; font-weight: 650; color: #fff; background: rgba(225, 37, 27, .9); border-radius: 12px; padding: 8px 12px; }
+</style>
+</head>
+<body data-view="gate" class="checking">
+<main class="gate" id="gate">
+  <div class="gate-in">
+    <img src="icons/icon-192.png" alt="">
+    <h1>Vokabeltrainer</h1>
+    <p>Nur für die Familie. Bitte das Passwort eingeben.</p>
+    <form id="gate-f">
+      <input type="text" name="username" value="Familie" autocomplete="username" hidden>
+      <input id="gate-pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Passwort" aria-label="Passwort" required>
+      <button class="btn-primary" type="submit" id="gate-b">Öffnen</button>
+    </form>
+    <p class="gate-msg" id="gate-msg" role="alert" hidden></p>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'ct6.key', $ = function (id) { return document.getElementById(id); };
+  function b2u(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function u2b(buf) { var u = new Uint8Array(buf), s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function msg(t) { var m = $('gate-msg'); if (m) { m.textContent = t; m.hidden = !t; } }
+  function ready() { document.body.classList.remove('checking'); }
+  function saved() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* egal */ } }
+  if (!window.crypto || !crypto.subtle) { ready(); msg('Bitte die Seite über https öffnen.'); $('gate-b').disabled = true; return; }
+
+  var encP = fetch('app.enc').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+
+  function decrypt(key, e) {
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b2u(e.iv) }, key, b2u(e.data))
+      .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+  }
+  function boot(p) {
+    var gate = $('gate'); gate.parentNode.removeChild(gate);
+    ready();
+    document.body.insertAdjacentHTML('afterbegin', p.html);
+    p.js.forEach(function (src) { var s = document.createElement('script'); s.textContent = src; document.body.appendChild(s); });
+  }
+  function failLoad() { ready(); msg('Die App konnte nicht geladen werden. Bitte einmal mit Internet öffnen.'); }
+
+  var st = saved();
+  encP.then(function (e) {
+    if (!st || st.salt !== e.salt) { ready(); return; }
+    return crypto.subtle.importKey('raw', b2u(st.k), 'AES-GCM', false, ['decrypt'])
+      .then(function (k) { return decrypt(k, e); })
+      .then(boot, function () { try { localStorage.removeItem(KEY); } catch (x) { /* egal */ } ready(); });
+  }).catch(failLoad);
+
+  $('gate-f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pw = $('gate-pw').value.trim().normalize('NFC').toLowerCase(), b = $('gate-b');
+    if (!pw) return;
+    b.disabled = true; b.textContent = 'Wird geöffnet …'; msg('');
+    encP.then(function (e) {
+      return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey'])
+        .then(function (base) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b2u(e.salt), iterations: e.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']); })
+        .then(function (key) {
+          return decrypt(key, e).then(function (p) {
+            return crypto.subtle.exportKey('raw', key).then(function (raw) {
+              try { localStorage.setItem(KEY, JSON.stringify({ salt: e.salt, k: u2b(raw) })); } catch (x) { /* nur für diese Sitzung */ }
+              return p;
+            });
+          });
+        })
+        .then(boot, function () {
+          b.disabled = false; b.textContent = 'Öffnen';
+          msg('Das Passwort stimmt nicht.');
+          $('gate-pw').select();
+        });
+    }, function () { b.disabled = false; b.textContent = 'Öffnen'; failLoad(); });
+  });
+})();
+</script>
+</body>
+</html>

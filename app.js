@@ -1014,6 +1014,8 @@
   /* ---------- Start ---------- */
   if (!openReport()) show('home');
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    window.addEventListener('load', function () { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* Sandbox */ } });
+    var regSW = function () { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* Sandbox */ } };
+    // In der geschützten Fassung startet die App erst nach dem Entsperren, also nach "load".
+    if (document.readyState === 'complete') regSW(); else window.addEventListener('load', regSW);
   }
 })();
